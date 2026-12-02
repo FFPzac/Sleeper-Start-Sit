@@ -145,7 +145,7 @@ const injTag = s => { if (!s) return ''; const q = s.toLowerCase() === 'question
   return `<span class="inj" style="color:${c};background:${hexA(c,.15)}">${esc(t)}</span>`; };
 const initials = label => String(label).replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const avatar = (url, label, size) => `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.34)}px">${url
-  ? `<img src="${esc(url)}" alt="" crossorigin="anonymous" data-i="${esc(initials(label))}" onerror="this.parentNode.textContent=this.dataset.i">`
+  ? `<img src="${esc(url)}" alt="" data-i="${esc(initials(label))}" onerror="this.parentNode.textContent=this.dataset.i">`
   : esc(initials(label))}</div>`;
 const avURL = id => id ? (String(id).startsWith('http') ? id : `https://sleepercdn.com/avatars/thumbs/${id}`) : null;
 const headshot = (id, pos) => pos === 'DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
@@ -639,9 +639,11 @@ async function inlineImages(root) {
   await Promise.all([...root.querySelectorAll('img')].map(async img => {
     if (img.src.startsWith('data:')) return;
     try {
-      const b = await (await fetch(img.src, { mode: 'cors' })).blob();
+      // Fresh copy that skips the browser cache: a photo cached for display can't be copied into the image.
+      const fresh = img.src + (img.src.includes('?') ? '&' : '?') + 'export=1';
+      const b = await (await fetch(fresh, { mode: 'cors', cache: 'no-store' })).blob();
       const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
-      img.removeAttribute('crossorigin'); img.src = d;
+      img.src = d;
       await img.decode().catch(() => {});
     } catch (e) { console.warn('[img]', e); }
   }));
