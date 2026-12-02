@@ -677,7 +677,7 @@ async function exportCard(share) {
     const file = new File([blob], `start-sit-week-${st.week.week}.png`, { type: 'image/png' });
     if (share && navigator.canShare?.({ files: [file] })) {
       busy(false);
-      try { await navigator.share({ files: [file], title: `Week ${st.week.week} Start/Sit` }); } catch {}
+      try { await navigator.share({ files: [file] }); } catch {}   // image only: a title or text would be added to the message
       return;
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
