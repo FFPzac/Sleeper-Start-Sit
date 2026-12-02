@@ -62,7 +62,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .bottom{position:sticky;bottom:0;padding:12px 0 calc(env(safe-area-inset-bottom) + 4px);background:linear-gradient(transparent,var(--deep) 30%)}
 /* final card */
 #card{display:flex;flex-direction:column;gap:14px;padding:4px 0 8px;background:linear-gradient(var(--bg),var(--deep))}
-#card.exporting{padding:28px 22px 22px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
 .chip{height:32px;padding:0 12px;border-radius:16px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;border:1.5px solid}
 .edit{border-style:dashed;border-color:var(--faint);background:none;color:var(--muted);font-weight:700}
@@ -70,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .opt:last-child{border-bottom:0}
 .oname{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .oname b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
-.mline{font-size:11px;font-weight:600;white-space:nowrap;margin-top:5px}
+.mline{font-size:11px;font-weight:600;white-space:nowrap;margin-top:5px;overflow:hidden;text-overflow:ellipsis}
 .wx{width:54px;height:44px;border-radius:10px;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;margin-right:8px}
 .wx small{font-size:9px;font-weight:700;color:var(--muted);white-space:nowrap;line-height:1.1}
 .proj{width:60px;text-align:right;flex:none}
@@ -529,7 +528,7 @@ function renderFinal() {
     return `<span class="chip" style="color:${c};border-color:${c};background:${hexA(c,.14)}">${esc(slotShort(s))} ×${slots[s]}</span>`; }).join('') || '<span class="sub" style="line-height:32px">None set</span>';
   const opt = id => { const pos = w.pos(id), g = w.game(id), o = oppText(w, id, g), p = w.projected(id);
     return `<div class="opt">${avatar(headshot(id, pos), w.short(id), 42)}
-      <div style="margin-left:10px;flex:0 1 auto"><div class="oname"><b>${esc(w.short(id))}</b>${badge(pos).replace('font-size:10px','')}<span style="font-size:10px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}</div>
+      <div style="margin-left:10px;flex:0 1 auto;overflow:hidden"><div class="oname"><b>${esc(w.short(id))}</b>${badge(pos).replace('font-size:10px','')}<span style="font-size:10px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}</div>
         <div class="mline"><span style="color:#C7CDD9">${esc(kickLabel(g))} </span><b style="color:${o.color}">${esc(o.text)}</b></div></div>
       <div style="flex:1;min-width:8px"></div>${wxTile(g)}
       <div class="proj"><small>PROJ.</small><b>${fmt(p)}</b><div class="bar" style="width:${Math.max(4, 44 * (p || 0) / maxP)}px;background:${posColor(pos)}"></div></div></div>`; };
@@ -664,10 +663,16 @@ async function exportCard(share) {
   try {
     const el = document.getElementById('card');
     await inlineImages(el);
-    el.classList.add('exporting');
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const canvas = await html2canvas(el, { backgroundColor: '#151925', scale: 3, useCORS: true, logging: false,
-      ignoreElements: n => n.classList?.contains('no-export') }).finally(() => el.classList.remove('exporting'));
+    const shot = await html2canvas(el, { backgroundColor: '#151925', scale: 3, useCORS: true, logging: false,
+      ignoreElements: n => n.classList?.contains('no-export') });
+    // Add a border around the finished image (drawing it at the card's own width keeps the layout identical).
+    const pad = 22 * 3, top = 28 * 3;
+    const canvas = document.createElement('canvas');
+    canvas.width = shot.width + pad * 2; canvas.height = shot.height + top + pad;
+    const g = canvas.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, '#151925'); grad.addColorStop(1, '#10131C');
+    g.fillStyle = grad; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(shot, pad, top);
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     const file = new File([blob], `start-sit-week-${st.week.week}.png`, { type: 'image/png' });
     if (share && navigator.canShare?.({ files: [file] })) {
