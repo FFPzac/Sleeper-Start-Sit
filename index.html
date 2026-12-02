@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#151925">
+<title>Start / Sit</title>
+<style>
+/* VOICE: a fantasy-football tool that feels like the Sleeper app — dark, crisp, quick.
+   IDEA: the start/sit card you'd screenshot for the group chat.
+   PICTURE: the card itself — player rows, matchup line, weather tile.
+   COLOUR and TYPE: navy ground, mint accent, position colors; system rounded sans.
+   LAYOUT: one phone-width column, centered on larger screens. */
+:root{
+  --bg:#151925;--deep:#10131C;--card:#232937;--raised:#2C3344;--sheet:#1E2331;
+  --ink:#FFFFFF;--muted:#A3ABBD;--faint:#7C8599;--line:rgba(255,255,255,.07);
+  --accent:#00D2BE;--purple:#7B61FF;--good:#2EE6A6;--bad:#FF4F7B;--warn:#FFB648;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--deep)}
+body{color:var(--ink);font:15px/1.4 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:440px;margin:0 auto;min-height:100vh;background:linear-gradient(var(--bg),var(--deep));padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:56px;margin-bottom:6px}
+.nav h1{font-size:17px;font-weight:700;margin:0;text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.round{width:44px;height:44px;border-radius:22px;border:0;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
+.pill{display:flex;background:var(--card);border-radius:22px;padding:0 4px;flex:none}
+.pill button{width:42px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.sec{font-size:12px;font-weight:700;letter-spacing:.8px;color:var(--muted);padding-left:4px;margin:0}
+.card{background:var(--card);border-radius:18px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.col{display:flex;flex-direction:column;gap:14px}
+.primary{height:54px;width:100%;border:0;border-radius:14px;background:var(--accent);color:var(--deep);font-size:17px;font-weight:800}
+.primary:disabled{background:var(--raised);color:var(--faint);cursor:default}
+.badge{font-size:10px;font-weight:800;border-radius:5px;padding:2px 5px;white-space:nowrap}
+.inj{font-size:9px;font-weight:800;border-radius:3px;padding:1px 4px}
+.av{border-radius:50%;background:var(--raised);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted);overflow:hidden;flex:none;position:relative}
+.av img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.err{color:var(--bad);font-size:14px;text-align:center;min-height:20px}
+/* username */
+.hero{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;gap:28px}
+.logo{width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;margin:0 auto}
+.hero h2{font-size:34px;font-weight:800;margin:10px 0 4px;text-align:center}
+.hero p{color:var(--muted);text-align:center;margin:0}
+.field{display:flex;align-items:center;gap:10px;height:54px;padding:0 16px;background:var(--card);border-radius:14px;border:1.5px solid var(--line)}
+.field:focus-within{border-color:var(--accent)}
+.field input{flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:17px;font-weight:600;outline:none}
+/* lists */
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;border:0;background:none;text-align:left}
+.lrow{background:var(--card);border-radius:16px}
+.sub{font-size:13px;color:var(--muted);font-weight:500}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 12px;width:100%;border:0;background:none;text-align:left;border-bottom:1px solid var(--line)}
+.prow.sel{background:rgba(0,210,190,.08)}
+.slot{width:32px;font-size:10px;font-weight:800;text-align:center;flex:none}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--faint);flex:none;display:flex;align-items:center;justify-content:center}
+.sel .check{background:var(--accent);border-color:var(--accent)}
+.bottom{position:sticky;bottom:0;padding:12px 0 calc(env(safe-area-inset-bottom) + 4px);background:linear-gradient(transparent,var(--deep) 30%)}
+/* final card */
+#card{display:flex;flex-direction:column;gap:14px;padding:4px 0 8px;background:linear-gradient(var(--bg),var(--deep))}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
+.chip{height:32px;padding:0 12px;border-radius:16px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;border:1.5px solid}
+.edit{border-style:dashed;border-color:var(--faint);background:none;color:var(--muted);font-weight:700}
+.opt{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt:last-child{border-bottom:0}
+.oname{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.oname b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.mline{font-size:11px;font-weight:600;white-space:nowrap;margin-top:5px}
+.wx{width:54px;height:44px;border-radius:10px;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;margin-right:8px}
+.wx small{font-size:9px;font-weight:700;color:var(--muted);white-space:nowrap;line-height:1.1}
+.proj{width:60px;text-align:right;flex:none}
+.proj small{display:block;font-size:9px;font-weight:700;letter-spacing:.6px;color:var(--muted)}
+.proj b{display:block;font-size:17px;font-variant-numeric:tabular-nums;margin-top:2px}
+.bar{height:4px;border-radius:2px;margin:4px 0 0 auto}
+.thead{display:flex;align-items:center;justify-content:space-between;min-height:31px}
+.sw{position:relative;width:46px;height:28px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:14px;background:var(--raised);transition:background .2s}
+.sw span::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:12px;background:#fff;transition:transform .2s}
+.sw input:checked+span{background:var(--accent)}
+.sw input:checked+span::after{transform:translateX(18px)}
+.dim{opacity:.5}
+.team{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.tcol{flex:1;display:flex;align-items:center;gap:8px}
+.tcol.r{justify-content:flex-end;text-align:right}
+.tcol small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.tcol b{font-size:20px;font-weight:800}
+.split{display:flex;gap:3px;height:5px}
+.split i{border-radius:3px;display:block}
+.frow{display:flex;align-items:center;gap:8px;height:26px}
+.frow .n{font-size:13px;font-weight:700}
+.foot{font-size:9px;color:var(--muted);line-height:1.5}
+/* sheet + toast */
+.scrim{position:fixed;inset:0;background:rgba(5,7,12,.6);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{width:100%;max-width:440px;background:var(--sheet);border-radius:24px 24px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 16px);max-height:85vh;display:flex;flex-direction:column;gap:14px}
+.grab{width:40px;height:5px;border-radius:3px;background:#4A5266;align-self:center}
+.srow{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid var(--line)}
+.step{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.step i{width:36px;height:36px;border-radius:18px;background:var(--raised);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;font-weight:700}
+.step:disabled i{opacity:.35}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 28px);transform:translateX(-50%);background:var(--accent);color:var(--deep);font-weight:800;font-size:14px;padding:12px 18px;border-radius:999px;z-index:20}
+.loading{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:15}
+.loading div{background:var(--card);border-radius:18px;padding:24px 28px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;align-items:center;gap:12px}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--raised);border-top-color:var(--accent);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}.sw span,.sw span::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p style="color:#A3ABBD;text-align:center;margin-top:40vh">Loading Start / Sit…</p></div>
+<div id="layer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+{
+// ───────────────────────── helpers
+const app = document.getElementById('app'), layer = document.getElementById('layer');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+async function getJSON(url, tries = 2) {
+  for (let i = 0; i < tries; i++) {
+    try { const r = await fetch(url); if (r.ok) return await r.json(); console.warn('[net]', r.status, url); }
+    catch (e) { console.warn('[net]', e.message, url); }
+    if (i < tries - 1) await sleep(600);
+  }
+  return null;
+}
+const fmt = v => v == null ? '—' : v.toFixed(2);
+const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] || 'th'));
+const POS_COLOR = {QB:'#FF2A6D',RB:'#00CEB8',WR:'#58A7FF',TE:'#FFAE58',K:'#BD66FF',DEF:'#BF755D',DL:'#FA99B4',LB:'#FA99B4',DB:'#FA99B4'};
+const posColor = p => POS_COLOR[p] || '#6B7385';
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; };
+const badge = p => `<span class="badge" style="color:${posColor(p)};background:${hexA(posColor(p),.16)}">${esc(p)}</span>`;
+const injTag = s => { if (!s) return ''; const q = s.toLowerCase() === 'questionable'; const c = q ? '#FFB648' : '#FF4F7B';
+  const t = {questionable:'Q',doubtful:'D',out:'O',ir:'IR',pup:'PUP',sus:'SUS'}[s.toLowerCase()] || s.slice(0,3).toUpperCase();
+  return `<span class="inj" style="color:${c};background:${hexA(c,.15)}">${esc(t)}</span>`; };
+const avatar = (url, label, size) => `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.34)}px">${esc(String(label).replace(/[^A-Za-z ]/g,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}${url ? `<img src="${esc(url)}" alt="" onerror="this.remove()">` : ''}</div>`;
+const avURL = id => id ? (String(id).startsWith('http') ? id : `https://sleepercdn.com/avatars/thumbs/${id}`) : null;
+const headshot = (id, pos) => pos === 'DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
+const ICON = {
+  back: '<svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true"><path d="M10 2 3 9l7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  save: '<svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v10M5 8l4 4 4-4M3 15h12" stroke="#00D2BE" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  share: '<svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 12V2M5 6l4-4 4 4M4 10v6h10v-6" stroke="#00D2BE" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  ball: '<svg width="40" height="28" viewBox="0 0 40 28" aria-hidden="true"><ellipse cx="20" cy="14" rx="18" ry="11.5" transform="rotate(-20 20 14)" fill="#fff"/><path d="M13 14h14M16 11v6M20 11v6M24 11v6" stroke="#7B61FF" stroke-width="2" stroke-linecap="round" transform="rotate(-20 20 14)"/></svg>',
+  tick: '<svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true"><path d="M1.5 5 4.5 8 10.5 1.5" stroke="#10131C" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const WX_ICON = {
+  sun: '<circle cx="8" cy="8" r="3.2" fill="#FFC94D"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="#FFC94D" stroke-width="1.3" stroke-linecap="round"/>',
+  cloud: '<path d="M4.5 13h7a3 3 0 0 0 .4-6A4.2 4.2 0 0 0 4 6.5 3.2 3.2 0 0 0 4.5 13Z" fill="#C7CDD9"/>',
+  rain: '<path d="M4.5 10h7a3 3 0 0 0 .4-6A4.2 4.2 0 0 0 4 3.5 3.2 3.2 0 0 0 4.5 10Z" fill="#C7CDD9"/><path d="M5.5 12l-.8 2M8.5 12l-.8 2M11.5 12l-.8 2" stroke="#58A7FF" stroke-width="1.3" stroke-linecap="round"/>',
+  snow: '<path d="M4.5 10h7a3 3 0 0 0 .4-6A4.2 4.2 0 0 0 4 3.5 3.2 3.2 0 0 0 4.5 10Z" fill="#C7CDD9"/><circle cx="5.5" cy="13" r="1" fill="#fff"/><circle cx="8.5" cy="14" r="1" fill="#fff"/><circle cx="11.5" cy="13" r="1" fill="#fff"/>',
+  storm: '<path d="M4.5 10h7a3 3 0 0 0 .4-6A4.2 4.2 0 0 0 4 3.5 3.2 3.2 0 0 0 4.5 10Z" fill="#C7CDD9"/><path d="M8.5 10.5 7 13h2l-1.2 2.5" stroke="#FFC94D" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  fog: '<path d="M2.5 6h11M1.5 9h13M3.5 12h9" stroke="#C7CDD9" stroke-width="1.5" stroke-linecap="round"/>',
+  indoor: '<path d="M2 14V6.5L8 2.5l6 4V14M6 14V9.5h4V14" stroke="#A3ABBD" stroke-width="1.5" fill="none" stroke-linejoin="round"/>'
+};
+const wxSvg = k => `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">${WX_ICON[k]}</svg>`;
+
+// ───────────────────────── data sources
+const S = 'https://api.sleeper.app';
+const POSITIONS = ['QB','RB','WR','TE','K','DEF'];
+const posQuery = list => list.map(p => `position[]=${p}`).join('&');
+
+async function loadPlayers() {
+  const cached = store.get('players_v1', null);
+  if (cached && Date.now() - cached.at < 864e5) return cached.p;
+  const raw = await getJSON(`${S}/v1/players/nfl`);
+  if (!raw) throw new Error("Couldn't load the NFL player list from Sleeper.");
+  const p = {};
+  for (const [id, v] of Object.entries(raw)) {
+    if (!v) continue;
+    p[id] = [v.first_name || '', v.last_name || '', v.position || '', v.team || '', v.injury_status || ''];
+  }
+  store.set('players_v1', { at: Date.now(), p });
+  return p;
+}
+
+const ESPN_MAP = { WSH: 'WAS' };
+async function espnGames(season, week, type) {
+  const j = await getJSON(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=${type === 'post' ? 3 : 2}&week=${week}&dates=${season}&limit=50`);
+  if (!j || !Array.isArray(j.events)) return [];
+  return j.events.map(e => {
+    const c = (e.competitions || [])[0] || {};
+    const side = s => { const t = (c.competitors || []).find(x => x.homeAway === s); const a = t?.team?.abbreviation; return a ? (ESPN_MAP[a] || a) : null; };
+    const st = c.status?.type || e.status?.type || {};
+    return { kickoff: c.date || e.date ? new Date(c.date || e.date) : null, home: side('home'), away: side('away'),
+      indoor: c.venue?.indoor, city: c.venue?.address?.city, done: st.completed === true || st.state === 'post' };
+  }).filter(g => g.home && g.away);
+}
+
+async function signIn(name) {
+  const user = await getJSON(`${S}/v1/user/${encodeURIComponent(name)}`);
+  if (!user || !user.user_id) throw new Error(`Couldn't find a Sleeper user named “${name}”.`);
+  const st = await getJSON(`${S}/v1/state/nfl`) || {};
+  const state = { season: String(st.season || new Date().getFullYear()), type: st.season_type || 'regular',
+                  week: Math.max(1, st.display_week || st.week || 1) };
+  // Move on once every game of Sleeper's week is final (Sleeper lags until midweek).
+  if (state.type === 'regular' || state.type === 'post') {
+    const last = state.type === 'regular' ? 18 : 4;
+    if (state.week < last) {
+      const g = await espnGames(state.season, state.week, state.type);
+      if (g.length && g.every(x => x.done)) state.week += 1;
+    }
+  }
+  let leagues = await getJSON(`${S}/v1/user/${user.user_id}/leagues/nfl/${state.season}`) || [];
+  if (!leagues.length) leagues = await getJSON(`${S}/v1/user/${user.user_id}/leagues/nfl/${+state.season - 1}`) || [];
+  if (!leagues.length) throw new Error('No NFL leagues found for this season.');
+  loadPlayers().catch(() => {});
+  return { user, state, leagues };
+}
+
+// ───────────────────────── scoring + week data
+function score(proj, pos, settings) {
+  if (!proj || !proj.stats) return null;
+  const s = proj.stats, rec = settings.rec || 0;
+  const preset = rec >= .75 ? s.pts_ppr : rec >= .25 ? s.pts_half_ppr : s.pts_std;
+  if (pos === 'K' || pos === 'DEF') return preset ?? 0;
+  let t = 0;
+  for (const k in s) if (!k.startsWith('pts_') && settings[k] != null && typeof s[k] === 'number') t += s[k] * settings[k];
+  const bonus = { TE: 'bonus_rec_te', RB: 'bonus_rec_rb', WR: 'bonus_rec_wr' }[pos];
+  if (bonus) t += (s.rec || 0) * (settings[bonus] || 0);
+  return t === 0 && preset != null ? preset : t;
+}
+const leagueScoring = l => { const r = (l.scoring_settings || {}).rec || 0; return r >= .75 ? 'PPR' : r >= .25 ? 'Half PPR' : 'Standard'; };
+const etMidnight = d => new Date(`${String(d).slice(0, 10)}T00:00:00-05:00`);
+
+async function loadWeek(league, user, state) {
+  const season = league.season || state.season, week = state.week, type = state.type === 'post' ? 'post' : 'regular';
+  const [rosters, users, matchups, projList, players, sched, espn] = await Promise.all([
+    getJSON(`${S}/v1/league/${league.league_id}/rosters`),
+    getJSON(`${S}/v1/league/${league.league_id}/users`),
+    getJSON(`${S}/v1/league/${league.league_id}/matchups/${week}`),
+    getJSON(`${S}/projections/nfl/${season}/${week}?season_type=${type}&${posQuery(POSITIONS)}`),
+    loadPlayers(),
+    getJSON(`${S}/schedule/nfl/${type}/${season}`, 1),
+    espnGames(season, week, type)
+  ]);
+  if (!rosters) throw new Error("Couldn't load this league's rosters.");
+  const mine = rosters.find(r => r.owner_id === user.user_id || (r.co_owners || []).includes(user.user_id));
+  if (!mine) throw new Error("Couldn't find your team in this league.");
+  const proj = {}; for (const p of projList || []) if (p && p.player_id != null) proj[String(p.player_id)] = p;
+  return new Week({ league, season, week, rosters, users: users || [], matchups: matchups || [], proj, players,
+                    sched: Array.isArray(sched) ? sched : [], espn, myId: mine.roster_id });
+}
+
+class Week {
+  constructor(o) { Object.assign(this, o); this.settings = o.league.scoring_settings || {};
+    this.byRoster = Object.fromEntries(o.rosters.map(r => [r.roster_id, r]));
+    this.byUser = Object.fromEntries(o.users.map(u => [u.user_id, u])); }
+  get mine() { return this.byRoster[this.myId]; }
+  pl(id) { return this.players[id]; }
+  pos(id) { return this.pl(id)?.[2] || (/^[A-Z]{2,3}$/.test(id) ? 'DEF' : '—'); }
+  name(id) { const p = this.pl(id); if (!p) return id; return p[2] === 'DEF' ? `${p[0]} ${p[1]}`.trim() : `${p[0]} ${p[1]}`.trim() || id; }
+  short(id) { const p = this.pl(id); if (!p) return id; if (p[2] === 'DEF') return p[1] || id; return p[0] && p[1] ? `${p[0][0]}. ${p[1]}` : this.name(id); }
+  nfl(id) { return this.pl(id)?.[3] || this.proj[id]?.team || (this.pos(id) === 'DEF' ? id : null); }
+  inj(id) { return this.pl(id)?.[4] || ''; }
+  projected(id) { return id === '0' ? null : score(this.proj[id], this.pos(id), this.settings); }
+  game(id) {
+    const team = this.nfl(id), pr = this.proj[id];
+    if (this.espn.length && team) {
+      const e = this.espn.find(g => g.home === team || g.away === team);
+      if (!e) return { bye: true };
+      const home = e.home === team;
+      return { opp: home ? e.away : e.home, home, kickoff: e.kickoff, homeTeam: e.home, indoor: e.indoor, city: e.city };
+    }
+    const sg = team && this.sched.find(g => g.week === this.week && (g.home === team || g.away === team));
+    const dateStr = sg?.date || pr?.date;
+    const day = dateStr ? etMidnight(dateStr) : null;
+    if (sg) { const home = sg.home === team; return { opp: home ? sg.away : sg.home, home, day, homeTeam: sg.home }; }
+    if (pr?.opponent) return { opp: pr.opponent, day };
+    return { bye: true };
+  }
+  owner(rid) { const r = this.byRoster[rid]; return r && this.byUser[r.owner_id]; }
+  teamName(rid) { const u = this.owner(rid); return u?.metadata?.team_name || u?.display_name || `Team ${rid}`; }
+  record(rid) { const s = this.byRoster[rid]?.settings || {}; return s.ties ? `${s.wins||0}-${s.losses||0}-${s.ties}` : `${s.wins||0}-${s.losses||0}`; }
+  starters(rid) { const m = this.matchups.find(x => x.roster_id === rid); return (m && m.starters?.length ? m.starters : this.byRoster[rid]?.starters) || []; }
+  teamProj(rid) { return this.starters(rid).reduce((a, id) => a + (this.projected(id) || 0), 0); }
+  get oppId() { const m = this.matchups.find(x => x.roster_id === this.myId); if (!m || m.matchup_id == null) return null;
+    return this.matchups.find(x => x.matchup_id === m.matchup_id && x.roster_id !== this.myId)?.roster_id ?? null; }
+  get median() { const ids = this.matchups.length ? this.matchups.map(m => m.roster_id) : this.rosters.map(r => r.roster_id);
+    const t = ids.map(i => this.teamProj(i)).sort((a, b) => a - b); if (!t.length) return null;
+    const h = t.length >> 1; return t.length % 2 ? t[h] : (t[h - 1] + t[h]) / 2; }
+  get slots() { return (this.league.roster_positions || []).filter(s => !['BN','IR','TAXI'].includes(s)); }
+  get bench() { const m = this.mine, ex = new Set([...(m.starters||[]), ...(m.reserve||[]), ...(m.taxi||[])]);
+    const order = ['QB','RB','WR','TE','K','DEF'];
+    return (m.players || []).filter(p => !ex.has(p)).sort((a, b) => ((order.indexOf(this.pos(a)) + 99) % 99 - (order.indexOf(this.pos(b)) + 99) % 99) || (this.projected(b)||0) - (this.projected(a)||0)); }
+}
+
+// ───────────────────────── insights: defense ranks + weather
+const STADIUMS = { ARI:[33.5276,-112.2626,1,'Glendale'],ATL:[33.7554,-84.4008,1,'Atlanta'],BAL:[39.278,-76.6227,0,'Baltimore'],BUF:[42.7738,-78.787,0,'Orchard Park'],CAR:[35.2258,-80.8528,0,'Charlotte'],CHI:[41.8623,-87.6167,0,'Chicago'],CIN:[39.0954,-84.516,0,'Cincinnati'],CLE:[41.5061,-81.6995,0,'Cleveland'],DAL:[32.7473,-97.0945,1,'Arlington'],DEN:[39.7439,-105.0201,0,'Denver'],DET:[42.34,-83.0456,1,'Detroit'],GB:[44.5013,-88.0622,0,'Green Bay'],HOU:[29.6847,-95.4107,1,'Houston'],IND:[39.7601,-86.1639,1,'Indianapolis'],JAX:[30.3239,-81.6373,0,'Jacksonville'],KC:[39.0489,-94.4839,0,'Kansas City'],LV:[36.0909,-115.1833,1,'Las Vegas'],LAC:[33.9535,-118.3392,1,'Inglewood'],LAR:[33.9535,-118.3392,1,'Inglewood'],MIA:[25.958,-80.2389,0,'Miami Gardens'],MIN:[44.9737,-93.2577,1,'Minneapolis'],NE:[42.0909,-71.2643,0,'Foxborough'],NO:[29.9511,-90.0812,1,'New Orleans'],NYG:[40.8135,-74.0745,0,'East Rutherford'],NYJ:[40.8135,-74.0745,0,'East Rutherford'],PHI:[39.9008,-75.1675,0,'Philadelphia'],PIT:[40.4468,-80.0158,0,'Pittsburgh'],SF:[37.403,-121.97,0,'Santa Clara'],SEA:[47.5952,-122.3316,0,'Seattle'],TB:[27.9759,-82.5033,0,'Tampa'],TEN:[36.1665,-86.7713,0,'Nashville'],WAS:[38.9078,-76.8645,0,'Landover'] };
+
+function estKickoff(day) {
+  if (!day) return null;
+  const wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' }).format(day);
+  const [h, m] = wd === 'Thu' || wd === 'Mon' ? [20, 15] : wd === 'Sat' ? [16, 30] : [13, 0];
+  return new Date(day.getTime() + (h * 60 + m) * 6e4);
+}
+function wxKind(code) {
+  if (code <= 1) return 'sun'; if (code <= 3) return 'cloud'; if (code === 45 || code === 48) return 'fog';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow'; if (code >= 95) return 'storm'; return 'cloud';
+}
+async function forecast(lat, lon, kickoff) {
+  const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&past_days=14&forecast_days=16`);
+  const h = j?.hourly; if (!h || !h.time?.length) return null;
+  const t = kickoff.getTime() / 1000; let best = 0;
+  h.time.forEach((x, i) => { if (Math.abs(x - t) < Math.abs(h.time[best] - t)) best = i; });
+  if (Math.abs(h.time[best] - t) > 3 * 3600 || h.temperature_2m[best] == null) return null;
+  return { temp: h.temperature_2m[best], wind: h.wind_speed_10m[best] || 0, precip: h.precipitation_probability?.[best], code: h.weather_code?.[best] ?? 3 };
+}
+async function geocode(city) {
+  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+  const r = j?.results?.[0]; return r ? [r.latitude, r.longitude] : null;
+}
+async function defenseRanks(w) {
+  if (w.week <= 1) return null;
+  const weeks = Array.from({ length: w.week - 1 }, (_, i) => i + 1);
+  const lines = await Promise.all(weeks.map(n => getJSON(`${S}/stats/nfl/${w.season}/${n}?season_type=regular&${posQuery(POSITIONS)}`, 1).then(l => [n, l || []])));
+  const allowed = {}, games = {};
+  for (const [n, list] of lines) for (const l of list) {
+    const id = String(l.player_id), pos = w.pos(id); if (!POSITIONS.includes(pos)) continue;
+    const team = l.team || w.nfl(id);
+    let opp = l.opponent;
+    if (!opp && team) { const g = w.sched.find(x => x.week === n && (x.home === team || x.away === team)); if (g) opp = g.home === team ? g.away : g.home; }
+    if (!opp) continue;
+    allowed[opp] ??= {}; allowed[opp][pos] = (allowed[opp][pos] || 0) + (score(l, pos, w.settings) || 0);
+    (games[opp] ??= new Set()).add(n);
+  }
+  const teams = Object.keys(games); if (!teams.length) return null;
+  const ranks = {};
+  for (const pos of POSITIONS) {
+    teams.map(t => [t, (allowed[t]?.[pos] || 0) / games[t].size]).sort((a, b) => a[1] - b[1])
+      .forEach(([t], i) => { (ranks[t] ??= {})[pos] = i + 1; });
+  }
+  return { ranks, n: teams.length };
+}
+async function loadWeather(w, ids) {
+  const byHome = {};
+  for (const id of ids) { const g = w.game(id); if (g.homeTeam && !g.bye) byHome[g.homeTeam] = g; }
+  const out = {};
+  await Promise.all(Object.entries(byHome).map(async ([home, g]) => {
+    const st = STADIUMS[home]; const neutral = g.city && st && g.city !== st[3];
+    const indoor = g.indoor ?? (neutral ? null : st && !!st[2]) ?? false;
+    if (indoor) { out[home] = { indoor: true }; return; }
+    const kick = g.kickoff || estKickoff(g.day);
+    if (!kick) { out[home] = { na: true }; return; }
+    let c = (neutral || !st) && g.city ? await geocode(g.city) : null;
+    if (!c && st) c = [st[0], st[1]];
+    const f = c ? await forecast(c[0], c[1], kick) : null;
+    out[home] = f || { na: true };
+  }));
+  return out;
+}
+
+// ───────────────────────── positions to fill
+const SLOT_ORDER = ['QB','RB','WR','TE','FLEX','WRRB_FLEX','REC_FLEX','SUPER_FLEX','K','DEF','DL','LB','DB','IDP_FLEX'];
+const SLOT_SHORT = { WRRB_FLEX:'W/R', REC_FLEX:'W/T', SUPER_FLEX:'SF', IDP_FLEX:'IDP' };
+const SLOT_NAME = { QB:'Quarterback',RB:'Running back',WR:'Wide receiver',TE:'Tight end',FLEX:'Flex',WRRB_FLEX:'Flex',REC_FLEX:'Flex',SUPER_FLEX:'Superflex',K:'Kicker',DEF:'Defense',DL:'Defensive line',LB:'Linebacker',DB:'Defensive back',IDP_FLEX:'IDP flex' };
+const SLOT_ELIG = { FLEX:'RB / WR / TE', WRRB_FLEX:'WR / RB', REC_FLEX:'WR / TE', SUPER_FLEX:'QB / RB / WR / TE', IDP_FLEX:'DL / LB / DB' };
+const slotShort = s => SLOT_SHORT[s] || s;
+const slotColor = s => ['FLEX','WRRB_FLEX','REC_FLEX'].includes(s) ? '#D5DAE4' : ['SUPER_FLEX','IDP_FLEX'].includes(s) ? '#FA99B4' : posColor(s);
+const availSlots = w => SLOT_ORDER.filter(s => (w.league.roster_positions || []).includes(s));
+function autoSlots(w, sel) {
+  const c = {}; w.mine.starters.forEach((id, i) => { if (sel.has(id) && i < w.slots.length) c[w.slots[i]] = (c[w.slots[i]] || 0) + 1; });
+  if (Object.keys(c).length || !sel.size) return c;
+  const av = availSlots(w), ps = new Set([...sel].map(id => w.pos(id)));
+  if (ps.size === 1 && av.includes([...ps][0])) c[[...ps][0]] = 1;
+  else { const f = ['SUPER_FLEX','FLEX','WRRB_FLEX','REC_FLEX'].find(x => av.includes(x)); if (f) c[f] = 1; }
+  return c;
+}
+
+// ───────────────────────── state
+const st = { screen: 'user', user: null, state: null, leagues: [], week: null, sel: new Set(), custom: null,
+             ins: null, insKey: null, rankCache: null, showTeam: store.get('showTeam', true), showFull: store.get('showFull', false) };
+const slotsNow = () => st.custom || autoSlots(st.week, st.sel);
+
+function busy(on) { layer.querySelector('.loading')?.remove(); if (on) layer.insertAdjacentHTML('beforeend', '<div class="loading" role="status"><div><span class="spin"></span>Loading…</div></div>'); }
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; layer.appendChild(t); setTimeout(() => t.remove(), 2200); }
+function go(screen) { st.screen = screen; render(); window.scrollTo(0, 0); }
+
+// ───────────────────────── screens
+function render() {
+  if (st.screen === 'user') renderUser();
+  else if (st.screen === 'leagues') renderLeagues();
+  else if (st.screen === 'roster') renderRoster();
+  else renderFinal();
+}
+
+function renderUser(err = '') {
+  app.innerHTML = `<form class="hero" id="f">
+    <div><div class="logo">${ICON.ball}</div><h2>Start / Sit</h2><p>Compare your players' matchups and<br>share the call with your league.</p></div>
+    <div class="stack"><label class="sec" for="u">SLEEPER USERNAME</label>
+      <div class="field"><input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username"></div></div>
+    <button class="primary" id="go">Continue</button><div class="err" id="e"></div></form>`;
+  const u = app.querySelector('#u'), b = app.querySelector('#go');
+  u.value = store.get('username', ''); b.disabled = !u.value.trim();
+  app.querySelector('#e').textContent = err;
+  u.addEventListener('input', () => b.disabled = !u.value.trim());
+  app.querySelector('#f').addEventListener('submit', async ev => {
+    ev.preventDefault(); const name = u.value.trim(); if (!name) return;
+    busy(true);
+    try { Object.assign(st, await signIn(name)); store.set('username', name); go('leagues'); }
+    catch (e) { renderUser(e.message); }
+    finally { busy(false); }
+  });
+}
+
+function renderLeagues() {
+  const u = st.user;
+  app.innerHTML = `<div class="nav"><button class="round" id="b" aria-label="Back">${ICON.back}</button><h1>Leagues</h1><span style="width:44px"></span></div>
+  <div class="col">
+    <div style="display:flex;align-items:center;gap:12px">${avatar(avURL(u.avatar), u.display_name || u.username, 44)}
+      <div><div style="font-size:18px;font-weight:700">${esc(u.display_name || u.username)}</div><div class="sub">${esc(st.state.season)} season · Week ${st.state.week}</div></div></div>
+    <div class="stack"><p class="sec">YOUR LEAGUES</p>
+    ${st.leagues.map((l, i) => `<button class="row lrow" data-i="${i}">${avatar(avURL(l.avatar), l.name, 46)}
+      <div style="flex:1"><div class="ell" style="font-weight:700;font-size:16px">${esc(l.name)}</div><div class="sub">${l.total_rosters ? esc(l.total_rosters) + ' teams · ' : ''}${leagueScoring(l)}</div></div>
+      <span style="color:var(--faint);font-weight:800">›</span></button>`).join('')}</div>
+    <div class="err" id="e"></div></div>`;
+  app.querySelector('#b').onclick = () => go('user');
+  app.querySelectorAll('[data-i]').forEach(btn => btn.onclick = async () => {
+    busy(true);
+    try {
+      const l = st.leagues[+btn.dataset.i];
+      const w = await loadWeek(l, st.user, st.state);
+      if (st.week?.league.league_id !== l.league_id) { st.sel = new Set(); st.custom = null; st.rankCache = null; }
+      st.week = w; go('roster');
+    } catch (e) { app.querySelector('#e').textContent = e.message; }
+    finally { busy(false); }
+  });
+}
+
+function slotLabel(s) { return s === 'BN' ? 'BN' : slotShort(s); }
+
+function renderRoster() {
+  const w = st.week, m = w.mine;
+  const starters = m.starters.map((id, i) => [w.slots[i] || w.pos(id), id]).filter(([, id]) => id !== '0');
+  const prow = (slot, id) => { const g = w.game(id), on = st.sel.has(id), pos = w.pos(id);
+    return `<button class="prow${on ? ' sel' : ''}" data-id="${esc(id)}" aria-pressed="${on}">
+      <span class="slot" style="color:${slot === 'BN' ? 'var(--faint)' : slotColor(slot)}">${esc(slotLabel(slot))}</span>
+      ${avatar(headshot(id, pos), w.short(id), 40)}
+      <div style="flex:1"><div style="display:flex;align-items:center;gap:6px"><b class="ell" style="font-size:15px">${esc(w.name(id))}</b>${injTag(w.inj(id))}</div>
+        <div style="display:flex;align-items:center;gap:5px;margin-top:3px">${badge(pos)}<span class="sub" style="font-size:12px;color:${g.bye ? 'var(--bad)' : ''}">${esc(w.nfl(id) || 'FA')} · ${g.bye ? 'BYE' : (g.home === false ? '@ ' : 'vs ') + esc(g.opp)}</span></div></div>
+      <div style="text-align:right"><b style="font-size:15px">${fmt(w.projected(id))}</b><div style="font-size:10px;color:var(--faint);font-weight:600">proj</div></div>
+      <span class="check">${on ? ICON.tick : ''}</span></button>`; };
+  const n = st.sel.size;
+  app.innerHTML = `<div class="nav"><button class="round" id="b" aria-label="Back">${ICON.back}</button><h1>${esc(w.league.name)}</h1>
+    ${n ? '<button class="round" id="clr" style="width:auto;padding:0 14px;font-size:14px;font-weight:700;color:var(--accent)">Clear</button>' : '<span style="width:44px"></span>'}</div>
+  <div class="col">
+    <div style="display:flex;align-items:center;gap:12px">${avatar(avURL(w.owner(w.myId)?.avatar), w.teamName(w.myId), 48)}
+      <div><div class="ell" style="font-size:18px;font-weight:700">${esc(w.teamName(w.myId))}</div><div class="sub">${w.record(w.myId)} · Week ${w.week} · Proj ${fmt(w.teamProj(w.myId))}</div></div></div>
+    <div class="stack"><p class="sec">STARTERS</p><div class="card" style="overflow:hidden">${starters.map(([s, id]) => prow(s, id)).join('')}</div></div>
+    ${w.bench.length ? `<div class="stack"><p class="sec">BENCH</p><div class="card" style="overflow:hidden">${w.bench.map(id => prow('BN', id)).join('')}</div></div>` : ''}
+    <div class="bottom"><button class="primary" id="cmp" ${n ? '' : 'disabled'}>${n ? `Compare ${n} player${n === 1 ? '' : 's'}` : 'Select players to compare'}</button></div>
+  </div>`;
+  app.querySelector('#b').onclick = () => go('leagues');
+  app.querySelector('#clr')?.addEventListener('click', () => { st.sel.clear(); st.custom = null; const y = scrollY; renderRoster(); scrollTo(0, y); });
+  app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+    const id = b.dataset.id; st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); st.custom = null;
+    const y = scrollY; renderRoster(); scrollTo(0, y);
+  });
+  app.querySelector('#cmp').onclick = () => go('final');
+}
+
+function matchColor(r, n) { const f = r / Math.max(n, 1); return f <= .25 ? '#FF4F7B' : f <= .5 ? '#FFAE58' : f <= .75 ? '#A8E063' : '#2EE6A6'; }
+function kickLabel(g) {
+  if (g.kickoff) return new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(g.kickoff);
+  if (g.day) return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' }).format(g.day);
+  return '';
+}
+function oppText(w, id, g) {
+  if (g.bye) return { text: 'BYE', color: '#FF4F7B' };
+  let text = (g.home === false ? '@ ' : 'vs ') + g.opp, color = '#FFFFFF';
+  const R = st.ins?.ranks, r = R?.ranks[g.opp]?.[w.pos(id)];
+  if (r) { text += ` (${ord(r)})`; color = matchColor(r, R.n); } else if (!st.ins) text += ' (…)';
+  return { text, color };
+}
+function wxTile(g) {
+  if (g.bye) return '<div class="wx" style="background:none"></div>';
+  const c = g.homeTeam ? st.ins?.wx?.[g.homeTeam] : null;
+  if (!st.ins) return '<div class="wx"><span class="spin" style="width:16px;height:16px;border-width:2px"></span></div>';
+  if (!c || c.na) return `<div class="wx">${wxSvg('cloud')}<small>N/A</small></div>`;
+  if (c.indoor) return `<div class="wx">${wxSvg('indoor')}<small>Indoors</small></div>`;
+  const kind = wxKind(c.code), rough = c.wind >= 15 || (c.precip || 0) >= 50 || c.temp <= 32;
+  const label = { rain: 'rain', snow: 'snow', storm: 'storms' }[kind] || 'precip';
+  return `<div class="wx"><div style="display:flex;align-items:center;gap:3px">${wxSvg(kind)}<b style="font-size:14px;color:${rough ? 'var(--warn)' : '#fff'}">${Math.round(c.temp)}°</b></div>
+    <small>${Math.round(c.wind)} mph</small>${c.precip >= 10 ? `<small>${c.precip}% ${label}</small>` : ''}</div>`;
+}
+
+function renderFinal() {
+  const w = st.week, ids = [...st.sel].sort((a, b) => (w.projected(b) ?? -1) - (w.projected(a) ?? -1));
+  const maxP = Math.max(1, ...ids.map(id => w.projected(id) || 0));
+  const slots = slotsNow(), total = Object.values(slots).reduce((a, b) => a + b, 0);
+  const chips = SLOT_ORDER.filter(s => slots[s] > 0).map(s => { const c = slotColor(s);
+    return `<span class="chip" style="color:${c};border-color:${c};background:${hexA(c,.14)}">${esc(slotShort(s))} ×${slots[s]}</span>`; }).join('') || '<span class="sub" style="line-height:32px">None set</span>';
+  const opt = id => { const pos = w.pos(id), g = w.game(id), o = oppText(w, id, g), p = w.projected(id);
+    return `<div class="opt">${avatar(headshot(id, pos), w.short(id), 42)}
+      <div style="margin-left:10px;flex:0 1 auto"><div class="oname"><b>${esc(w.short(id))}</b>${badge(pos).replace('font-size:10px','')}<span style="font-size:10px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}</div>
+        <div class="mline"><span style="color:#C7CDD9">${esc(kickLabel(g))} </span><b style="color:${o.color}">${esc(o.text)}</b></div></div>
+      <div style="flex:1;min-width:8px"></div>${wxTile(g)}
+      <div class="proj"><small>PROJ.</small><b>${fmt(p)}</b><div class="bar" style="width:${Math.max(4, 44 * (p || 0) / maxP)}px;background:${posColor(pos)}"></div></div></div>`; };
+  const toggle = (key, title, on) => `<div class="thead"><p class="sec${on ? '' : ' dim'}">${title}</p>
+    <label class="sw no-export"><input type="checkbox" data-t="${key}" ${on ? 'checked' : ''} aria-label="Show ${title.toLowerCase()}"><span></span></label></div>`;
+  const oppId = w.oppId, mine = w.teamProj(w.myId), theirs = oppId != null ? w.teamProj(oppId) : null, med = w.median;
+  const teamCard = `<div class="card team"><div style="display:flex;align-items:center;gap:8px">
+      <div class="tcol">${avatar(avURL(w.owner(w.myId)?.avatar), w.teamName(w.myId), 28)}<div><small class="ell">${esc(w.teamName(w.myId))}</small><b style="color:${theirs == null || mine >= theirs ? 'var(--accent)' : '#fff'}">${fmt(mine)}</b></div></div>
+      <span style="font-size:11px;font-weight:800;color:var(--faint)">VS</span>
+      ${oppId != null ? `<div class="tcol r"><div><small class="ell">${esc(w.teamName(oppId))}</small><b style="color:${theirs > mine ? 'var(--purple)' : '#fff'}">${fmt(theirs)}</b></div>${avatar(avURL(w.owner(oppId)?.avatar), w.teamName(oppId), 28)}</div>` : '<div class="tcol r sub">No opponent</div>'}</div>
+    ${theirs != null && mine + theirs > 0 ? `<div class="split"><i style="flex:${mine};background:var(--accent)"></i><i style="flex:${theirs};background:var(--purple)"></i></div>` : ''}
+    ${med != null ? `<div style="display:flex;align-items:center;gap:8px"><span class="sub" style="font-size:12px">League median</span><b style="font-size:13px">${fmt(med)}</b><span style="flex:1"></span>
+      <span style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;color:${mine >= med ? 'var(--good)' : 'var(--bad)'};background:${hexA(mine >= med ? '#2EE6A6' : '#FF4F7B', .14)}">${mine >= med ? '+' : ''}${(mine - med).toFixed(2)} vs median</span></div>` : ''}</div>`;
+  const frow = (slot, id) => { if (!id) return `<div class="frow"><span class="slot" style="text-align:left;color:${slotColor(slot)}">${esc(slotShort(slot))}</span><span class="sub">Empty</span></div>`;
+    const pos = w.pos(id), g = w.game(id), o = oppText(w, id, g);
+    return `<div class="frow"><span class="slot" style="text-align:left;font-size:9px;color:${slot === 'BN' ? 'var(--faint)' : slotColor(slot)}">${esc(slotLabel(slot))}</span>
+      <span class="n ell" style="color:${st.sel.has(id) ? 'var(--accent)' : '#fff'}">${esc(w.short(id))}</span>
+      <span style="font-size:8px;font-weight:800;color:${posColor(pos)}">${esc(pos)}</span><span style="font-size:9px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}
+      <span style="flex:1"></span><span style="font-size:10px;font-weight:700;white-space:nowrap;color:${o.color === '#FFFFFF' ? 'var(--muted)' : o.color}">${esc(o.text)}</span>
+      <b style="width:44px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums">${fmt(w.projected(id))}</b></div>`; };
+  const full = `<div class="card" style="padding:8px 14px">${w.mine.starters.map((id, i) => frow(w.slots[i] || '—', id === '0' ? null : id)).join('')}
+    ${w.bench.length ? `<p class="sec" style="font-size:10px;padding:10px 0 2px">BENCH</p>${w.bench.map(id => frow('BN', id)).join('')}` : ''}</div>`;
+  const stamp = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date());
+
+  app.innerHTML = `<div class="nav"><button class="round" id="b" aria-label="Back">${ICON.back}</button><h1>Week ${w.week}</h1>
+    <div class="pill"><button id="dl" aria-label="Download image">${ICON.save}</button><button id="sh" aria-label="Share image">${ICON.share}</button></div></div>
+  <div id="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div><div style="font-size:12px;font-weight:800;letter-spacing:1px;color:var(--accent)">WEEK ${w.week} · START / SIT</div><div class="ell" style="font-size:20px;font-weight:800">${esc(w.league.name)}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <span class="sub" style="font-size:11px;font-weight:700;background:var(--card);padding:4px 8px;border-radius:999px">${leagueScoring(w.league)}</span>
+        ${ids.some(id => w.pos(id) === 'QB') ? `<span class="sub" style="font-size:11px;font-weight:700;background:var(--card);padding:4px 8px;border-radius:999px">${+(w.settings.pass_td ?? 4)} pt pass TD</span>` : ''}</div></div>
+    <div class="stack"><p class="sec">${total ? 'CHOOSE ' + total : 'CHOOSE'}</p><div class="card chips">${chips}<button class="chip edit no-export" id="ed">+ Edit</button></div></div>
+    <div class="stack"><p class="sec">PLAYER OPTIONS</p><div class="card" style="padding:0 14px">${ids.map(opt).join('')}</div></div>
+    <div class="stack${st.showTeam ? '' : ' no-export'}">${toggle('team', 'TEAM PROJECTIONS', st.showTeam)}${st.showTeam ? teamCard : ''}</div>
+    <div class="stack${st.showFull ? '' : ' no-export'}">${toggle('full', 'FULL TEAM', st.showFull)}${st.showFull ? full : ''}</div>
+    <div class="foot">(Rank): opponent's fantasy pts allowed per game to that position this season (1st = fewest allowed).<br>
+      <span style="display:flex;justify-content:space-between"><span>Projections via Sleeper · Weather via Open-Meteo</span><span>${stamp}</span></span></div>
+  </div>`;
+  app.querySelector('#b').onclick = () => go('roster');
+  app.querySelector('#ed').onclick = openEditor;
+  app.querySelectorAll('[data-t]').forEach(i => i.onchange = () => {
+    if (i.dataset.t === 'team') { st.showTeam = i.checked; store.set('showTeam', i.checked); } else { st.showFull = i.checked; store.set('showFull', i.checked); }
+    const y = scrollY; renderFinal(); scrollTo(0, y);
+  });
+  app.querySelector('#dl').onclick = () => exportCard(false);
+  app.querySelector('#sh').onclick = () => exportCard(true);
+  loadInsights();
+}
+
+async function loadInsights() {
+  const w = st.week, key = `${w.league.league_id}-${w.week}-${[...st.sel].sort().join(',')}`;
+  if (st.insKey === key) return;
+  st.insKey = key;
+  const rkey = `${w.league.league_id}-${w.week}`;
+  const [ranks, wx] = await Promise.all([
+    st.rankCache?.key === rkey ? st.rankCache.v : defenseRanks(w).then(v => (st.rankCache = { key: rkey, v }, v)),
+    loadWeather(w, [...st.sel])
+  ]);
+  if (st.insKey !== key) return;
+  st.ins = { ranks, wx };
+  if (st.screen === 'final') { const y = scrollY; renderFinal(); scrollTo(0, y); }
+}
+
+// ───────────────────────── positions editor sheet
+function openEditor() {
+  const w = st.week;
+  const draw = () => {
+    const c = slotsNow(), total = Object.values(c).reduce((a, b) => a + b, 0), max = st.sel.size;
+    layer.innerHTML = `<div class="scrim" id="sc"><div class="sheet" role="dialog" aria-modal="true" aria-label="Positions to fill">
+      <span class="grab"></span>
+      <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:19px">Positions to fill</b>
+        <button id="rs" style="border:0;background:none;color:var(--accent);font-weight:700;height:44px">Reset</button></div>
+      <div class="card" style="padding:0 14px;overflow:auto">${availSlots(w).map(s => { const n = c[s] || 0, col = slotColor(s);
+        return `<div class="srow"><span class="badge" style="width:40px;text-align:center;color:${col};background:${hexA(col,.16)}">${esc(slotShort(s))}</span>
+          <div style="flex:1"><div style="font-weight:700">${SLOT_NAME[s] || s}</div><div class="sub" style="font-size:11px">${SLOT_ELIG[s] || s + ' only'}</div></div>
+          <button class="step" data-s="${s}" data-d="-1" ${n > 0 ? '' : 'disabled'} aria-label="Fewer ${SLOT_NAME[s] || s}"><i>−</i></button>
+          <b style="width:24px;text-align:center;font-size:17px;color:${n ? 'var(--accent)' : 'var(--faint)'}">${n}</b>
+          <button class="step" data-s="${s}" data-d="1" ${total < max ? '' : 'disabled'} aria-label="More ${SLOT_NAME[s] || s}"><i style="color:var(--accent)">+</i></button></div>`; }).join('')}</div>
+      <div class="sub" style="display:flex;justify-content:space-between"><span>Selected players</span><b style="color:#fff">${total} of ${max} filled</b></div>
+      <button class="primary" id="dn">Done</button></div></div>`;
+    layer.querySelectorAll('.step').forEach(b => b.onclick = () => {
+      const c2 = { ...slotsNow() }, s = b.dataset.s, others = Object.entries(c2).filter(([k]) => k !== s).reduce((a, [, v]) => a + v, 0);
+      c2[s] = Math.max(0, Math.min((c2[s] || 0) + +b.dataset.d, st.sel.size - others)); st.custom = c2; draw();
+    });
+    layer.querySelector('#rs').onclick = () => { st.custom = null; draw(); };
+    const close = () => { layer.innerHTML = ''; const y = scrollY; renderFinal(); scrollTo(0, y); };
+    layer.querySelector('#dn').onclick = close;
+    layer.querySelector('#sc').onclick = e => { if (e.target.id === 'sc') close(); };
+  };
+  draw();
+}
+
+// ───────────────────────── export (image without Edit button or switches)
+async function exportCard(share) {
+  if (!window.html2canvas) { toast("Image tools didn't load"); return; }
+  busy(true);
+  try {
+    const el = document.getElementById('card');
+    const canvas = await html2canvas(el, { backgroundColor: '#151925', scale: 3, useCORS: true, logging: false,
+      ignoreElements: n => n.classList?.contains('no-export') });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const file = new File([blob], `start-sit-week-${st.week.week}.png`, { type: 'image/png' });
+    if (share && navigator.canShare?.({ files: [file] })) {
+      busy(false);
+      try { await navigator.share({ files: [file], title: `Week ${st.week.week} Start/Sit` }); } catch {}
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(share ? 'Sharing not available here — image downloaded' : 'Image downloaded');
+  } catch (e) { console.error(e); toast("Couldn't create the image"); }
+  finally { busy(false); }
+}
+
+render();
+}
+</script>
+</body>
+</html>
