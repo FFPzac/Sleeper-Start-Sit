@@ -124,10 +124,12 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-async function getJSON(url, tries = 2) {
+async function getJSON(url, tries = 2, timeoutMs = 15000, headers) {
   for (let i = 0; i < tries; i++) {
-    try { const r = await fetch(url); if (r.ok) return await r.json(); console.warn('[net]', r.status, url); }
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try { const r = await fetch(url, { signal: ctl.signal, headers }); if (r.ok) return await r.json(); console.warn('[net]', r.status, url); }
     catch (e) { console.warn('[net]', e.message, url); }
+    finally { clearTimeout(timer); }
     if (i < tries - 1) await sleep(600);
   }
   return null;
@@ -141,7 +143,10 @@ const badge = p => `<span class="badge" style="color:${posColor(p)};background:$
 const injTag = s => { if (!s) return ''; const q = s.toLowerCase() === 'questionable'; const c = q ? '#FFB648' : '#FF4F7B';
   const t = {questionable:'Q',doubtful:'D',out:'O',ir:'IR',pup:'PUP',sus:'SUS'}[s.toLowerCase()] || s.slice(0,3).toUpperCase();
   return `<span class="inj" style="color:${c};background:${hexA(c,.15)}">${esc(t)}</span>`; };
-const avatar = (url, label, size) => `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.34)}px">${esc(String(label).replace(/[^A-Za-z ]/g,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}${url ? `<img src="${esc(url)}" alt="" onerror="this.remove()">` : ''}</div>`;
+const initials = label => String(label).replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const avatar = (url, label, size) => `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.34)}px">${url
+  ? `<img src="${esc(url)}" alt="" crossorigin="anonymous" data-i="${esc(initials(label))}" onerror="this.parentNode.textContent=this.dataset.i">`
+  : esc(initials(label))}</div>`;
 const avURL = id => id ? (String(id).startsWith('http') ? id : `https://sleepercdn.com/avatars/thumbs/${id}`) : null;
 const headshot = (id, pos) => pos === 'DEF' ? `https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png` : `https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
 const ICON = {
@@ -306,8 +311,31 @@ function wxKind(code) {
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow'; if (code >= 95) return 'storm'; return 'cloud';
 }
+function nwsKind(t) {
+  t = (t || '').toLowerCase();
+  if (/snow|sleet|flurr|ice/.test(t)) return 75; if (/thunder|storm/.test(t)) return 95;
+  if (/rain|shower|drizzle/.test(t)) return 63; if (/fog|haze|mist/.test(t)) return 45;
+  if (/sunny|clear/.test(t)) return /mostly|partly/.test(t) ? 2 : 0; return 3;
+}
+const nwsGrid = {};
+async function forecastNWS(lat, lon, kickoff) {
+  const H = { Accept: 'application/geo+json' }, k = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  if (!nwsGrid[k]) { const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, 1, 8000, H); nwsGrid[k] = pt?.properties?.forecastHourly || null; }
+  if (!nwsGrid[k]) return null;
+  const j = await getJSON(nwsGrid[k], 2, 8000, H);
+  const per = j?.properties?.periods; if (!per?.length) return null;
+  const t = kickoff.getTime(); let best = null, gap = Infinity;
+  for (const p of per) { const d = Math.abs(new Date(p.startTime).getTime() - t); if (d < gap) { gap = d; best = p; } }
+  if (!best || gap > 3 * 36e5) return null;
+  const wind = parseInt(String(best.windSpeed || '0').match(/\d+/g)?.pop() || '0', 10);
+  return { temp: best.temperatureUnit === 'C' ? best.temperature * 9 / 5 + 32 : best.temperature, wind, precip: best.probabilityOfPrecipitation?.value ?? null, code: nwsKind(best.shortForecast) };
+}
 async function forecast(lat, lon, kickoff) {
-  const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&past_days=14&forecast_days=16`);
+  try { const n = await forecastNWS(lat, lon, kickoff); if (n) return n; } catch (e) { console.warn('[nws]', e); }
+  return forecastOM(lat, lon, kickoff);
+}
+async function forecastOM(lat, lon, kickoff) {
+  const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&past_days=14&forecast_days=16`, 1, 8000);
   const h = j?.hourly; if (!h || !h.time?.length) return null;
   const t = kickoff.getTime() / 1000; let best = 0;
   h.time.forEach((x, i) => { if (Math.abs(x - t) < Math.abs(h.time[best] - t)) best = i; });
@@ -315,7 +343,7 @@ async function forecast(lat, lon, kickoff) {
   return { temp: h.temperature_2m[best], wind: h.wind_speed_10m[best] || 0, precip: h.precipitation_probability?.[best], code: h.weather_code?.[best] ?? 3 };
 }
 async function geocode(city) {
-  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`, 1, 6000);
   const r = j?.results?.[0]; return r ? [r.latitude, r.longitude] : null;
 }
 async function defenseRanks(w) {
@@ -352,7 +380,7 @@ async function loadWeather(w, ids) {
     if (!kick) { out[home] = { na: true }; return; }
     let c = (neutral || !st) && g.city ? await geocode(g.city) : null;
     if (!c && st) c = [st[0], st[1]];
-    const f = c ? await forecast(c[0], c[1], kick) : null;
+    let f = null; try { f = c ? await forecast(c[0], c[1], kick) : null; } catch (e) { console.warn('[wx]', e); }
     out[home] = f || { na: true };
   }));
   return out;
@@ -377,7 +405,7 @@ function autoSlots(w, sel) {
 
 // ───────────────────────── state
 const st = { screen: 'user', user: null, state: null, leagues: [], week: null, sel: new Set(), custom: null,
-             ins: null, insKey: null, rankCache: null, showTeam: store.get('showTeam', true), showFull: store.get('showFull', false) };
+             ranks: undefined, wx: undefined, wxKey: null, rankKey: null, showTeam: store.get('showTeam', true), showFull: store.get('showFull', false) };
 const slotsNow = () => st.custom || autoSlots(st.week, st.sel);
 
 function busy(on) { layer.querySelector('.loading')?.remove(); if (on) layer.insertAdjacentHTML('beforeend', '<div class="loading" role="status"><div><span class="spin"></span>Loading…</div></div>'); }
@@ -428,7 +456,7 @@ function renderLeagues() {
     try {
       const l = st.leagues[+btn.dataset.i];
       const w = await loadWeek(l, st.user, st.state);
-      if (st.week?.league.league_id !== l.league_id) { st.sel = new Set(); st.custom = null; st.rankCache = null; }
+      if (st.week?.league.league_id !== l.league_id) { st.sel = new Set(); st.custom = null; }
       st.week = w; go('roster');
     } catch (e) { app.querySelector('#e').textContent = e.message; }
     finally { busy(false); }
@@ -476,14 +504,14 @@ function kickLabel(g) {
 function oppText(w, id, g) {
   if (g.bye) return { text: 'BYE', color: '#FF4F7B' };
   let text = (g.home === false ? '@ ' : 'vs ') + g.opp, color = '#FFFFFF';
-  const R = st.ins?.ranks, r = R?.ranks[g.opp]?.[w.pos(id)];
-  if (r) { text += ` (${ord(r)})`; color = matchColor(r, R.n); } else if (!st.ins) text += ' (…)';
+  const R = st.ranks, r = R?.ranks?.[g.opp]?.[w.pos(id)];
+  if (r) { text += ` (${ord(r)})`; color = matchColor(r, R.n); } else if (R === undefined) text += ' (…)';
   return { text, color };
 }
 function wxTile(g) {
   if (g.bye) return '<div class="wx" style="background:none"></div>';
-  const c = g.homeTeam ? st.ins?.wx?.[g.homeTeam] : null;
-  if (!st.ins) return '<div class="wx"><span class="spin" style="width:16px;height:16px;border-width:2px"></span></div>';
+  if (st.wx === undefined) return '<div class="wx"><span class="spin" style="width:16px;height:16px;border-width:2px"></span></div>';
+  const c = g.homeTeam ? st.wx?.[g.homeTeam] : null;
   if (!c || c.na) return `<div class="wx">${wxSvg('cloud')}<small>N/A</small></div>`;
   if (c.indoor) return `<div class="wx">${wxSvg('indoor')}<small>Indoors</small></div>`;
   const kind = wxKind(c.code), rough = c.wind >= 15 || (c.precip || 0) >= 50 || c.temp <= 32;
@@ -551,18 +579,30 @@ function renderFinal() {
   loadInsights();
 }
 
-async function loadInsights() {
-  const w = st.week, key = `${w.league.league_id}-${w.week}-${[...st.sel].sort().join(',')}`;
-  if (st.insKey === key) return;
-  st.insKey = key;
-  const rkey = `${w.league.league_id}-${w.week}`;
-  const [ranks, wx] = await Promise.all([
-    st.rankCache?.key === rkey ? st.rankCache.v : defenseRanks(w).then(v => (st.rankCache = { key: rkey, v }, v)),
-    loadWeather(w, [...st.sel])
-  ]);
-  if (st.insKey !== key) return;
-  st.ins = { ranks, wx };
-  if (st.screen === 'final') { const y = scrollY; renderFinal(); scrollTo(0, y); }
+function rerenderFinal() { if (st.screen === 'final') { const y = scrollY; renderFinal(); scrollTo(0, y); } }
+function loadInsights() {
+  const w = st.week, rkey = `${w.league.league_id}-${w.week}`;
+  if (st.rankKey !== rkey) {
+    st.rankKey = rkey;
+    const cached = store.get('ranks_' + rkey, null);
+    if (cached && Date.now() - cached.at < 12 * 36e5) st.ranks = cached.v;
+    else {
+      st.ranks = undefined;   // undefined = loading, null = unavailable
+      defenseRanks(w).catch(e => { console.warn('[ranks]', e); return null; }).then(v => {
+        if (st.rankKey !== rkey) return;
+        st.ranks = v; if (v) store.set('ranks_' + rkey, { at: Date.now(), v });
+        rerenderFinal();
+      });
+    }
+  }
+  const wkey = `${rkey}-${[...st.sel].sort().join(',')}`;
+  if (st.wxKey !== wkey) {
+    st.wxKey = wkey; st.wx = undefined;
+    loadWeather(w, [...st.sel]).catch(e => { console.warn('[wx]', e); return {}; }).then(v => {
+      if (st.wxKey !== wkey) return;
+      st.wx = v; rerenderFinal();
+    });
+  }
 }
 
 // ───────────────────────── positions editor sheet
@@ -595,11 +635,23 @@ function openEditor() {
 }
 
 // ───────────────────────── export (image without Edit button or switches)
+async function inlineImages(root) {
+  await Promise.all([...root.querySelectorAll('img')].map(async img => {
+    if (img.src.startsWith('data:')) return;
+    try {
+      const b = await (await fetch(img.src, { mode: 'cors' })).blob();
+      const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+      img.removeAttribute('crossorigin'); img.src = d;
+      await img.decode().catch(() => {});
+    } catch (e) { console.warn('[img]', e); }
+  }));
+}
 async function exportCard(share) {
   if (!window.html2canvas) { toast("Image tools didn't load"); return; }
   busy(true);
   try {
     const el = document.getElementById('card');
+    await inlineImages(el);
     const canvas = await html2canvas(el, { backgroundColor: '#151925', scale: 3, useCORS: true, logging: false,
       ignoreElements: n => n.classList?.contains('no-export') });
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
