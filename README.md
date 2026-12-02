@@ -2,7 +2,7 @@
 
 A free, no-login web app for **Sleeper** fantasy football. Enter your Sleeper username, pick a league, select the players you're deciding between, and get a clean start/sit card you can save or send to your group chat.
 
-**Open it:** https://FFPzac.github.io/startsit/
+**Open it:** https://ffpzac.github.io/Sleeper-Start-Sit/
 
 ## What it shows
 
