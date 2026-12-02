@@ -62,6 +62,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .bottom{position:sticky;bottom:0;padding:12px 0 calc(env(safe-area-inset-bottom) + 4px);background:linear-gradient(transparent,var(--deep) 30%)}
 /* final card */
 #card{display:flex;flex-direction:column;gap:14px;padding:4px 0 8px;background:linear-gradient(var(--bg),var(--deep))}
+#card.exporting{padding:28px 22px 22px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
 .chip{height:32px;padding:0 12px;border-radius:16px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;border:1.5px solid}
 .edit{border-style:dashed;border-color:var(--faint);background:none;color:var(--muted);font-weight:700}
@@ -637,25 +638,36 @@ function openEditor() {
 // ───────────────────────── export (image without Edit button or switches)
 async function inlineImages(root) {
   await Promise.all([...root.querySelectorAll('img')].map(async img => {
-    if (img.src.startsWith('data:')) return;
+    if (img.dataset.exported) return;
     try {
       // Fresh copy that skips the browser cache: a photo cached for display can't be copied into the image.
       const fresh = img.src + (img.src.includes('?') ? '&' : '?') + 'export=1';
-      const b = await (await fetch(fresh, { mode: 'cors', cache: 'no-store' })).blob();
-      const d = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
-      img.src = d;
+      const blob = await (await fetch(fresh, { mode: 'cors', cache: 'no-store' })).blob();
+      const url = URL.createObjectURL(blob);
+      const pic = new Image(); pic.src = url; await pic.decode();
+      // Crop to a centred square (like object-fit: cover), at 3x the size it's shown.
+      const box = img.getBoundingClientRect(), side = Math.max(1, Math.round(Math.max(box.width, box.height) * 3));
+      const c = document.createElement('canvas'); c.width = c.height = side;
+      const k = Math.max(side / pic.naturalWidth, side / pic.naturalHeight);
+      const w = pic.naturalWidth * k, h = pic.naturalHeight * k;
+      c.getContext('2d').drawImage(pic, (side - w) / 2, (side - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      img.src = c.toDataURL('image/png'); img.dataset.exported = '1';
       await img.decode().catch(() => {});
     } catch (e) { console.warn('[img]', e); }
   }));
 }
+
 async function exportCard(share) {
   if (!window.html2canvas) { toast("Image tools didn't load"); return; }
   busy(true);
   try {
     const el = document.getElementById('card');
     await inlineImages(el);
+    el.classList.add('exporting');
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const canvas = await html2canvas(el, { backgroundColor: '#151925', scale: 3, useCORS: true, logging: false,
-      ignoreElements: n => n.classList?.contains('no-export') });
+      ignoreElements: n => n.classList?.contains('no-export') }).finally(() => el.classList.remove('exporting'));
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     const file = new File([blob], `start-sit-week-${st.week.week}.png`, { type: 'image/png' });
     if (share && navigator.canShare?.({ files: [file] })) {
