@@ -79,11 +79,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .oname{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .oname b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
 .mline{font-size:11px;font-weight:600;white-space:nowrap;margin-top:5px;overflow:hidden;text-overflow:ellipsis}
-.wx{width:54px;height:44px;border-radius:10px;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;margin-right:8px}
+.wx{width:54px;height:44px;border-radius:10px;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;margin-right:6px}
 .wx small{font-size:9px;font-weight:700;color:var(--muted);white-space:nowrap;line-height:1.1}
-.proj{width:60px;text-align:right;flex:none}
+.proj{width:54px;text-align:right;flex:none}
 .proj small{display:block;font-size:9px;font-weight:700;letter-spacing:.6px;color:var(--muted)}
-.proj b{display:block;font-size:17px;font-variant-numeric:tabular-nums;margin-top:2px}
+.proj b{display:block;font-size:17px;margin-top:2px}
 .bar{height:4px;border-radius:2px;margin:4px 0 0 auto}
 .thead{display:flex;align-items:center;justify-content:space-between;min-height:31px}
 .sw{position:relative;width:46px;height:28px;flex:none}
@@ -116,6 +116,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .loading div{background:var(--card);border-radius:18px;padding:24px 28px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;align-items:center;gap:12px}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--raised);border-top-color:var(--accent);animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:380px){.mline{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}.sw span,.sw span::after{transition:none}}
 </style>
 </head>
@@ -237,8 +238,9 @@ function score(proj, pos, settings) {
   if (pos === 'K' || pos === 'DEF') return preset ?? 0;
   let t = 0;
   for (const k in s) if (!k.startsWith('pts_') && settings[k] != null && typeof s[k] === 'number') t += s[k] * settings[k];
+  // Position catch bonuses (e.g. TE premium) usually come as their own projected stat, already counted above.
   const bonus = { TE: 'bonus_rec_te', RB: 'bonus_rec_rb', WR: 'bonus_rec_wr' }[pos];
-  if (bonus) t += (s.rec || 0) * (settings[bonus] || 0);
+  if (bonus && s[bonus] == null) t += (s.rec || 0) * (settings[bonus] || 0);
   return t === 0 && preset != null ? preset : t;
 }
 const leagueScoring = l => { const r = (l.scoring_settings || {}).rec || 0; return r >= .75 ? 'PPR' : r >= .25 ? 'Half PPR' : 'Standard'; };
@@ -536,10 +538,10 @@ function renderFinal() {
   const chips = SLOT_ORDER.filter(s => slots[s] > 0).map(s => { const c = slotColor(s);
     return `<span class="chip" style="color:${c};border-color:${c};background:${hexA(c,.14)}">${esc(slotShort(s))} ×${slots[s]}</span>`; }).join('') || '<span class="sub" style="line-height:32px">None set</span>';
   const opt = id => { const pos = w.pos(id), g = w.game(id), o = oppText(w, id, g), p = w.projected(id);
-    return `<div class="opt">${avatar(headshot(id, pos), w.short(id), 42)}
-      <div style="margin-left:10px;flex:0 1 auto;overflow:hidden"><div class="oname"><b>${esc(w.short(id))}</b>${badge(pos).replace('font-size:10px','')}<span style="font-size:10px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}</div>
+    return `<div class="opt">${avatar(headshot(id, pos), w.short(id), 36)}
+      <div style="margin-left:8px;flex:0 1 auto;overflow:hidden"><div class="oname"><b>${esc(w.short(id))}</b>${badge(pos).replace('font-size:10px','')}<span style="font-size:10px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}</div>
         <div class="mline"><span style="color:#C7CDD9">${esc(kickLabel(g))} </span><b style="color:${o.color}">${esc(o.text)}</b></div></div>
-      <div style="flex:1;min-width:8px"></div>${wxTile(g)}
+      <div style="flex:1;min-width:4px"></div>${wxTile(g)}
       <div class="proj"><small>PROJ.</small><b>${fmt(p)}</b><div class="bar" style="width:${Math.max(4, 44 * (p || 0) / maxP)}px;background:${posColor(pos)}"></div></div></div>`; };
   const toggle = (key, title, on) => `<div class="thead"><p class="sec${on ? '' : ' dim'}">${title}</p>
     <label class="sw no-export"><input type="checkbox" data-t="${key}" ${on ? 'checked' : ''} aria-label="Show ${title.toLowerCase()}"><span></span></label></div>`;
@@ -557,7 +559,7 @@ function renderFinal() {
       <span class="n ell" style="color:${st.sel.has(id) ? 'var(--accent)' : '#fff'}">${esc(w.short(id))}</span>
       <span style="font-size:8px;font-weight:800;color:${posColor(pos)}">${esc(pos)}</span><span style="font-size:9px;font-weight:700;color:var(--muted)">${esc(w.nfl(id) || 'FA')}</span>${injTag(w.inj(id))}
       <span style="flex:1"></span><span style="font-size:10px;font-weight:700;white-space:nowrap;color:${o.color === '#FFFFFF' ? 'var(--muted)' : o.color}">${esc(o.text)}</span>
-      <b style="width:44px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums">${fmt(w.projected(id))}</b></div>`; };
+      <b style="width:44px;text-align:right;font-size:13px;white-space:nowrap">${fmt(w.projected(id))}</b></div>`; };
   const full = `<div class="card" style="padding:8px 14px">${w.mine.starters.map((id, i) => frow(w.slots[i] || '—', id === '0' ? null : id)).join('')}
     ${w.bench.length ? `<p class="sec" style="font-size:10px;padding:10px 0 2px">BENCH</p>${w.bench.map(id => frow('BN', id)).join('')}` : ''}</div>`;
   const stamp = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date());
