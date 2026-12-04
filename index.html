@@ -180,19 +180,23 @@ const wxSvg = k => `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden=
 // ───────────────────────── data sources
 const S = 'https://api.sleeper.app';
 const POSITIONS = ['QB','RB','WR','TE','K','DEF'];
+const PROJ_POSITIONS = [...POSITIONS, 'DL', 'LB', 'DB'];   // individual defensive players (IDP leagues)
+const FANTASY_POS = new Set([...PROJ_POSITIONS]);
 const posQuery = list => list.map(p => `position[]=${p}`).join('&');
 
 async function loadPlayers() {
-  const cached = store.get('players_v1', null);
+  const cached = store.get('players_v2', null);
   if (cached && Date.now() - cached.at < 864e5) return cached.p;
   const raw = await getJSON(`${S}/v1/players/nfl`);
   if (!raw) throw new Error("Couldn't load the NFL player list from Sleeper.");
   const p = {};
   for (const [id, v] of Object.entries(raw)) {
     if (!v) continue;
-    p[id] = [v.first_name || '', v.last_name || '', v.position || '', v.team || '', v.injury_status || ''];
+    const pos = FANTASY_POS.has(v.position) ? v.position : ((v.fantasy_positions || []).find(f => FANTASY_POS.has(f)) || v.position || '');
+    p[id] = [v.first_name || '', v.last_name || '', pos, v.team || '', v.injury_status || ''];
   }
-  store.set('players_v1', { at: Date.now(), p });
+  try { localStorage.removeItem('players_v1'); } catch {}
+  store.set('players_v2', { at: Date.now(), p });
   return p;
 }
 
@@ -243,6 +247,8 @@ function score(proj, pos, settings) {
   if (bonus && s[bonus] == null) t += (s.rec || 0) * (settings[bonus] || 0);
   return t === 0 && preset != null ? preset : t;
 }
+const scoringWithTEP = l => { const t = +((l.scoring_settings || {}).bonus_rec_te || 0);
+  return t > 0 ? `${leagueScoring(l)} - ${+t.toFixed(2)} TEP` : leagueScoring(l); };
 const leagueScoring = l => { const r = (l.scoring_settings || {}).rec || 0; return r >= .75 ? 'PPR' : r >= .25 ? 'Half PPR' : 'Standard'; };
 const etMidnight = d => new Date(`${String(d).slice(0, 10)}T00:00:00-05:00`);
 
@@ -252,7 +258,7 @@ async function loadWeek(league, user, state) {
     getJSON(`${S}/v1/league/${league.league_id}/rosters`),
     getJSON(`${S}/v1/league/${league.league_id}/users`),
     getJSON(`${S}/v1/league/${league.league_id}/matchups/${week}`),
-    getJSON(`${S}/projections/nfl/${season}/${week}?season_type=${type}&${posQuery(POSITIONS)}`),
+    getJSON(`${S}/projections/nfl/${season}/${week}?season_type=${type}&${posQuery(PROJ_POSITIONS)}`),
     loadPlayers(),
     getJSON(`${S}/schedule/nfl/${type}/${season}`, 1),
     espnGames(season, week, type)
@@ -570,7 +576,7 @@ function renderFinal() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
       <div><div style="font-size:12px;font-weight:800;letter-spacing:1px;color:var(--accent)">WEEK ${w.week} · START / SIT</div><div class="ell" style="font-size:20px;font-weight:800">${esc(w.league.name)}</div></div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-        <span class="sub" style="font-size:11px;font-weight:700;background:var(--card);padding:4px 8px;border-radius:999px">${leagueScoring(w.league)}</span>
+        <span class="sub" style="font-size:11px;font-weight:700;background:var(--card);padding:4px 8px;border-radius:999px;white-space:nowrap">${scoringWithTEP(w.league)}</span>
         ${ids.some(id => w.pos(id) === 'QB') ? `<span class="sub" style="font-size:11px;font-weight:700;background:var(--card);padding:4px 8px;border-radius:999px">${+(w.settings.pass_td ?? 4)} pt pass TD</span>` : ''}</div></div>
     <div class="stack"><p class="sec">${total ? 'CHOOSE ' + total : 'CHOOSE'}</p><div class="card chips">${chips}<button class="chip edit no-export" id="ed">+ Edit</button></div></div>
     <div class="stack"><p class="sec">PLAYER OPTIONS</p><div class="card" style="padding:0 14px">${ids.map(opt).join('')}</div></div>
